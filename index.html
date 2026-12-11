@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BMW M 1000 RR — Simulador de conducción</title>
+  <meta name="description" content="Modelo 3D de una BMW M 1000 RR construido en Blender y simulador de conducción en circuito en el navegador (Three.js). Proyecto no oficial.">
+  <link rel="preload" href="assets/bike.glb" as="fetch" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="view" tabindex="0" aria-label="Vista 3D"></canvas>
+
+  <!-- ============================================================ start screen -->
+  <section id="start" class="screen">
+    <div class="start-grid">
+      <header class="brand">
+        <div class="mstripe" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="kicker">Simulador de conducción · Circuito Sierra Azul</p>
+        <h1>M 1000 RR</h1>
+        <p class="lede">Superbike de 999 cc y 156 kW (212 CV) modelada en Blender a partir de los datos técnicos publicados por BMW Motorrad.</p>
+      </header>
+
+      <dl class="specs">
+        <div><dt>Potencia</dt><dd>156 <small>kW @ 14.500</small></dd></div>
+        <div><dt>Par</dt><dd>113 <small>Nm @ 11.000</small></dd></div>
+        <div><dt>V. máx.</dt><dd>314 <small>km/h</small></dd></div>
+        <div><dt>Peso</dt><dd>194 <small>kg</small></dd></div>
+      </dl>
+
+      <div class="actions">
+        <button id="btn-play" class="btn primary" disabled>
+          <span class="label">Cargando…</span>
+          <span class="bar"><span id="load-bar"></span></span>
+        </button>
+        <button id="btn-demo" class="btn ghost" disabled>Ver demo</button>
+        <button id="btn-settings" class="btn ghost">Ajustes y controles</button>
+        <button id="btn-gallery" class="btn ghost">Renders</button>
+      </div>
+
+      <ul class="keys" aria-label="Controles principales">
+        <li><kbd>W</kbd><kbd>↑</kbd> Acelerar</li>
+        <li><kbd>S</kbd><kbd>↓</kbd> Freno delantero</li>
+        <li><kbd>Espacio</kbd> Freno trasero</li>
+        <li><kbd>A</kbd><kbd>D</kbd> Inclinar / dirección</li>
+        <li><kbd>Shift</kbd><kbd>E</kbd> Subir marcha</li>
+        <li><kbd>Ctrl</kbd><kbd>Q</kbd> Bajar marcha</li>
+        <li><kbd>C</kbd> Cámara</li>
+        <li><kbd>R</kbd> Reiniciar</li>
+      </ul>
+      <p class="disclaimer">Proyecto de aficionado sin afiliación con BMW AG. BMW, M y el logotipo son marcas de BMW AG. Los patrocinadores del circuito son ficticios. La física es una aproximación para juego, no un modelo validado.</p>
+    </div>
+  </section>
+
+  <!-- ============================================================ settings -->
+  <section id="settings" class="screen panel hidden" aria-modal="true" role="dialog">
+    <div class="panel-inner">
+      <h2>Ajustes</h2>
+      <div class="cols">
+        <div>
+          <h3>Gráficos</h3>
+          <label>Calidad
+            <select id="opt-quality">
+              <option value="low">Baja</option>
+              <option value="medium">Media</option>
+              <option value="high" selected>Alta</option>
+            </select>
+          </label>
+          <label class="chk"><input type="checkbox" id="opt-blur" checked> Desenfoque de velocidad</label>
+          <label class="chk"><input type="checkbox" id="opt-bloom" checked> Bloom</label>
+          <h3>Asistencias</h3>
+          <label class="chk"><input type="checkbox" id="opt-abs" checked> ABS Pro (curva)</label>
+          <label class="chk"><input type="checkbox" id="opt-dtc" checked> DTC (control de tracción)</label>
+          <label class="chk"><input type="checkbox" id="opt-wheelie" checked> Control de wheelie</label>
+          <label class="chk"><input type="checkbox" id="opt-autoshift"> Cambio automático</label>
+          <h3>Sonido</h3>
+          <label>Volumen <input type="range" id="opt-volume" min="0" max="1" step="0.05" value="0.6"></label>
+        </div>
+        <div>
+          <h3>Controles <small>(clic y pulsa una tecla)</small></h3>
+          <table id="bindings"></table>
+          <button id="btn-reset-keys" class="btn ghost small">Restaurar teclas</button>
+        </div>
+      </div>
+      <button id="btn-close-settings" class="btn primary small">Cerrar</button>
+    </div>
+  </section>
+
+  <!-- ============================================================ gallery -->
+  <section id="gallery" class="screen panel hidden" aria-modal="true" role="dialog">
+    <div class="panel-inner wide">
+      <h2>Renders de presentación <small>Cycles</small></h2>
+      <div class="thumbs" id="thumbs"></div>
+      <button id="btn-close-gallery" class="btn primary small">Cerrar</button>
+    </div>
+  </section>
+
+  <!-- ============================================================ HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="laps">
+        <div class="cell"><span class="t">Vuelta</span><b id="h-lap">0</b></div>
+        <div class="cell"><span class="t">Tiempo</span><b id="h-time">--:--.---</b></div>
+        <div class="cell"><span class="t">Mejor</span><b id="h-best">--:--.---</b></div>
+        <div class="cell"><span class="t">Última</span><b id="h-last">--:--.---</b></div>
+      </div>
+      <div class="sectors" id="h-sectors"><i></i><i></i><i></i></div>
+      <div id="h-delta" class="delta"></div>
+    </div>
+    <canvas id="minimap" width="220" height="220"></canvas>
+    <div class="gauge">
+      <canvas id="tacho" width="440" height="250"></canvas>
+      <div class="readout">
+        <b id="h-speed">0</b><span>km/h</span>
+      </div>
+      <div class="gear" id="h-gear">1</div>
+    </div>
+    <div class="aids">
+      <span id="a-abs">ABS</span><span id="a-dtc">DTC</span><span id="a-wc">WHL</span><span id="a-lim">LIM</span>
+    </div>
+    <div class="lean" id="h-lean"><span>0°</span></div>
+    <div id="telemetry" class="telemetry hidden">
+      <canvas id="tele-graph" width="360" height="120"></canvas>
+      <dl>
+        <dt>Potencia</dt><dd id="t-power">0 kW</dd>
+        <dt>Par rueda</dt><dd id="t-force">0 N</dd>
+        <dt>Acel. long.</dt><dd id="t-ax">0.00 g</dd>
+        <dt>Acel. lat.</dt><dd id="t-ay">0.00 g</dd>
+        <dt>Carga del./tras.</dt><dd id="t-load">-</dd>
+        <dt>Uso neumático</dt><dd id="t-grip">-</dd>
+        <dt>Dirección</dt><dd id="t-steer">0.0°</dd>
+        <dt>Superficie</dt><dd id="t-surf">-</dd>
+        <dt>FPS</dt><dd id="t-fps">-</dd>
+      </dl>
+    </div>
+    <div id="toast" class="toast"></div>
+    <div id="cam-label" class="cam-label"></div>
+    <div id="lights" class="startlights hidden"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="hint" id="hint">C cámara · T telemetría · P pausa · Esc menú</div>
+  </div>
+
+  <div id="pause" class="screen panel hidden">
+    <div class="panel-inner">
+      <h2>Pausa</h2>
+      <div class="actions col">
+        <button id="btn-resume" class="btn primary">Continuar</button>
+        <button id="btn-restart" class="btn ghost">Reiniciar sesión</button>
+        <button id="btn-pause-settings" class="btn ghost">Ajustes</button>
+        <button id="btn-menu" class="btn ghost">Menú principal</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="fade" class="fade"></div>
+  <noscript><p class="noscript">Este simulador necesita JavaScript y WebGL 2.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
