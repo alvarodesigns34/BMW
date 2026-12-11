@@ -1,0 +1,10 @@
+node_modules/
+build/
+__pycache__/
+*.pyc
+*.blend1
+*.blend@
+.DS_Store
+test-results/
+playwright-report/
+_site/

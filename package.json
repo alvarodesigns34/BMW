@@ -1,0 +1,22 @@
+{
+  "name": "bmw-m1000rr-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BMW M 1000 RR modelled procedurally in Blender (bpy) and ridden in a browser-based motorcycle simulator.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "vendor": "node tools/vendor.mjs",
+    "assets": "bash tools/build_assets.sh",
+    "optimize": "bash tools/optimize_assets.sh",
+    "test": "node --test tests/*.test.mjs",
+    "e2e": "node tests/e2e/play.mjs",
+    "serve": "node tools/serve.mjs web 8080"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "4.5.1"
+  }
+}
