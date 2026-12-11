@@ -113,36 +113,36 @@ try {
   await page.keyboard.up('KeyW');
   await shot('05_chase_camera');
 
-  // ---- steering: A leans left (+), D leans right (-)
-  await page.keyboard.down('KeyW');
+  // ---- steering: A leans left (+), D leans right (-); each from upright at 80 km/h on the straight
+  await sim(() => window.__sim.api.teleport(window.__sim.track.startIndex + 40, 0, 0, 80));
   await page.keyboard.down('KeyA');
-  await simWait(0.9);
+  await simWait(0.6);
   const leanL = (await tele()).leanDeg;
-  await page.keyboard.up('KeyA');
   await shot('06_leaning');
+  await page.keyboard.up('KeyA');
+  await sim(() => window.__sim.api.teleport(window.__sim.track.startIndex + 40, 0, 0, 80));
   await page.keyboard.down('KeyD');
-  await simWait(1.4);
+  await simWait(0.6);
   const leanR = (await tele()).leanDeg;
   await page.keyboard.up('KeyD');
   check('A steers / leans left', leanL > 3, `${leanL.toFixed(1)}°`);
   check('D steers / leans right', leanR < -3, `${leanR.toFixed(1)}°`);
-  await page.keyboard.up('KeyW');
-  await simWait(1.5);
 
-  // ---- brakes
+  // ---- brakes (front lever, then rear pedal / additional brake), upright at 100 km/h
+  await sim(() => window.__sim.api.teleport(window.__sim.track.startIndex + 40, 0, 0, 100));
   let v0 = (await tele()).speedKmh;
   await page.keyboard.down('KeyS');
   await simWait(0.8);
   t = await tele();
   await page.keyboard.up('KeyS');
-  check('S applies the front brake', t.brakeF > 0.5 && t.speedKmh < v0, `${v0.toFixed(0)} -> ${t.speedKmh.toFixed(0)} km/h`);
-  await page.keyboard.down('KeyW'); await simWait(1.5); await page.keyboard.up('KeyW');
+  check('S applies the front brake', t.brakeF > 0.5 && t.speedKmh < v0 - 10, `${v0.toFixed(0)} -> ${t.speedKmh.toFixed(0)} km/h`);
+  await sim(() => window.__sim.api.teleport(window.__sim.track.startIndex + 40, 0, 0, 100));
   v0 = (await tele()).speedKmh;
   await page.keyboard.down('Space');
   await simWait(0.8);
   t = await tele();
   await page.keyboard.up('Space');
-  check('Space applies the rear / additional brake', t.brakeR > 0.5 && t.speedKmh < v0, `${v0.toFixed(0)} -> ${t.speedKmh.toFixed(0)} km/h`);
+  check('Space applies the rear / additional brake', t.brakeR > 0.5 && t.speedKmh < v0 - 5, `${v0.toFixed(0)} -> ${t.speedKmh.toFixed(0)} km/h`);
 
   // ---- cameras (C cycles through five modes)
   const camNames = [];
@@ -228,5 +228,6 @@ try {
 }
 
 const failed = results.filter((r) => !r.ok);
+// (exit code reflects failures)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 process.exit(failed.length ? 1 : 0);
