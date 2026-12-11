@@ -38,6 +38,11 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 const sim = (fn, arg) => page.evaluate(fn, arg);
 const tele = () => sim(() => window.__sim.api.telemetry());
 const wait = (ms) => page.waitForTimeout(ms);
+// wait for simulated (not wall-clock) time: software GL can run far below real time
+const simWait = async (seconds) => {
+  const t0 = await sim(() => window.__sim.simTime);
+  await page.waitForFunction((t) => window.__sim.simTime >= t, t0 + seconds, { timeout: 600000, polling: 50 });
+};
 const shot = (name) => page.screenshot({ path: `${SHOTS}/${name}.png` });
 
 try {
@@ -88,53 +93,53 @@ try {
 
   // ---- throttle
   await page.keyboard.down('KeyW');
-  await wait(3500);
+  await simWait(3.5);
   let t = await tele();
   check('W accelerates', t.speedKmh > 25, `${t.speedKmh.toFixed(1)} km/h, ${t.rpm.toFixed(0)} rpm`);
   // ---- gear up (Shift) / down (Ctrl)
   const g1 = t.gear;
   await page.keyboard.press('ShiftLeft');
-  await wait(300);
+  await simWait(0.3);
   t = await tele();
   check('Shift changes up', t.gear === g1 + 1, `${g1} -> ${t.gear}`);
   await page.keyboard.press('KeyE');
-  await wait(300);
+  await simWait(0.3);
   const g3 = (await tele()).gear;
   await page.keyboard.press('ControlLeft');
-  await wait(300);
+  await simWait(0.3);
   t = await tele();
   check('Ctrl changes down', t.gear === g3 - 1, `${g3} -> ${t.gear}`);
-  await wait(1500);
+  await simWait(1.5);
   await page.keyboard.up('KeyW');
   await shot('05_chase_camera');
 
   // ---- steering: A leans left (+), D leans right (-)
   await page.keyboard.down('KeyW');
   await page.keyboard.down('KeyA');
-  await wait(900);
+  await simWait(0.9);
   const leanL = (await tele()).leanDeg;
   await page.keyboard.up('KeyA');
   await shot('06_leaning');
   await page.keyboard.down('KeyD');
-  await wait(1400);
+  await simWait(1.4);
   const leanR = (await tele()).leanDeg;
   await page.keyboard.up('KeyD');
   check('A steers / leans left', leanL > 3, `${leanL.toFixed(1)}°`);
   check('D steers / leans right', leanR < -3, `${leanR.toFixed(1)}°`);
   await page.keyboard.up('KeyW');
-  await wait(1500);
+  await simWait(1.5);
 
   // ---- brakes
   let v0 = (await tele()).speedKmh;
   await page.keyboard.down('KeyS');
-  await wait(800);
+  await simWait(0.8);
   t = await tele();
   await page.keyboard.up('KeyS');
   check('S applies the front brake', t.brakeF > 0.5 && t.speedKmh < v0, `${v0.toFixed(0)} -> ${t.speedKmh.toFixed(0)} km/h`);
-  await page.keyboard.down('KeyW'); await wait(1500); await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyW'); await simWait(1.5); await page.keyboard.up('KeyW');
   v0 = (await tele()).speedKmh;
   await page.keyboard.down('Space');
-  await wait(800);
+  await simWait(0.8);
   t = await tele();
   await page.keyboard.up('Space');
   check('Space applies the rear / additional brake', t.brakeR > 0.5 && t.speedKmh < v0, `${v0.toFixed(0)} -> ${t.speedKmh.toFixed(0)} km/h`);
@@ -177,16 +182,16 @@ try {
   await sim(() => window.__sim.api.teleport(200, 0, 0.6, 16));
   const hit1 = await sim(() => new Promise((res) => {
     const g = window.__sim; const t0 = performance.now();
-    const iv = setInterval(() => { if (g.bike.collision || performance.now() - t0 > 20000) { clearInterval(iv); res({ hit: !!g.bike.collision, crashed: g.bike.crashed, speed: g.bike.collision?.speed }); } }, 50);
+    const iv = setInterval(() => { if (g.bike.collision || performance.now() - t0 > 300000) { clearInterval(iv); res({ hit: !!g.bike.collision, crashed: g.bike.crashed, speed: g.bike.collision?.speed }); } }, 50);
   }));
   check('low-speed barrier contact deflects without a crash', hit1.hit && !hit1.crashed, `normal speed ${hit1.speed?.toFixed(1)} m/s`);
   await shot('09_barrier_contact');
   await sim(() => window.__sim.api.teleport(200, 0, 0.6, 110));
-  await page.waitForFunction(() => window.__sim.bike.crashed, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.__sim.bike.crashed, null, { timeout: 300000 });
   await wait(600);
   await shot('10_crash');
   check('high-speed impact causes a crash', true, await sim(() => window.__sim.bike.crashReason));
-  await page.waitForFunction(() => !window.__sim.bike.crashed, null, { timeout: 30000 });
+  await page.waitForFunction(() => !window.__sim.bike.crashed, null, { timeout: 300000 });
   check('bike is automatically reset after a crash', true);
 
   // ---- full laps with the autopilot driving through the same inputs
