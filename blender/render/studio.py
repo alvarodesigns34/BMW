@@ -154,6 +154,7 @@ def main():
     ap.add_argument("--quality", default="preview")
     ap.add_argument("--views", default=",".join(VIEWS))
     ap.add_argument("--out", default=os.path.join(ROOT, "renders"))
+    ap.add_argument("--save-only", action="store_true", help="set up the studio and save the .blend without rendering")
     ap.add_argument("--steer", type=float, default=0.0, help="steering angle (deg) for presentation")
     args = ap.parse_args([a for a in sys.argv[1:]])
     build_bike.build_full()
@@ -170,9 +171,12 @@ def main():
         bpy.context.scene.camera = cam
         t = time.time()
         bpy.context.scene.render.filepath = os.path.join(args.out, "%s.png" % v)
+        if args.save_only:
+            continue
         bpy.ops.render.render(write_still=True)
         print("rendered %s in %.0fs" % (v, time.time() - t))
-    if args.quality == "final":
+    if args.quality == "final" or args.save_only:
+        os.makedirs(os.path.join(ROOT, "assets", "blend"), exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "assets", "blend", "studio_presentation.blend"),
                                     compress=True)
 
